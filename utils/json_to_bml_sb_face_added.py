@@ -46,31 +46,35 @@ def add_behavior_bml(speech_xml, behaviors, text):
     for behavior in behaviors:
         if not isinstance(behavior, dict):
             raise ValueError(f"Expected a dictionary, got {type(behavior)}: {behavior}")
-        for behavior in behaviors: 
-            behavior_elem = ET.Element("gesture")
-            start_position = phrase_position(text, behavior["start"])
-            behavior_elem.attrib["stroke_start"] = str("sp1:"+f'T{start_position}')
-            #behavior_elem.attrib["relax"] = str("sp1:"+f'T{behavior["start"]}') ###
-            if behavior["priority"] == "high":              ###
-                behavior_elem.attrib["priority"] = "1"
-            if behavior["priority"] == "medium":
-                behavior_elem.attrib["priority"] = "2"
-            if behavior["priority"] == "low":
-                behavior_elem.attrib["priority"] = "3"
-            else:
-                behavior_elem.attrib["priority"] = "4" 
-            behavior_elem.attrib["lexeme"] = gesture_mapping(str(behavior["type"]))
-            if behavior["type"]=='Beat':
-                behavior_elem.attrib["type"] = "BEAT"
-            else:
-                behavior_elem.attrib["type"] = "METAPHORIC"
-            behavior_elem.attrib["emotion"] = "neutral"
-            #behavior_elem.attrib["group"] = gesture_categorizer(str(behavior["type"]))     #lets skip this for now, we may add it later.
-            speech_xml += ET.tostring(behavior_elem, encoding="unicode", method="xml")
-            speech_xml += add_facial_expressions(behavior["type"], start_position)
+    for n, behavior in enumerate(behaviors, 1):
+        behavior_elem = ET.Element("gesture")
+        start_position = phrase_position(text, behavior["start"])
+        # The gesture's peak (stroke), not the start of its stroke phase, is tied to the start of the chosen word,
+        # so that the emphasis lands on the word.
+        behavior_elem.attrib["stroke"] = str("sp1:"+f'T{start_position}')
+        #behavior_elem.attrib["relax"] = str("sp1:"+f'T{behavior["start"]}') ###
+        if behavior["priority"] == "high":              ###
+            behavior_elem.attrib["priority"] = "1"
+        if behavior["priority"] == "medium":
+            behavior_elem.attrib["priority"] = "2"
+        if behavior["priority"] == "low":
+            behavior_elem.attrib["priority"] = "3"
+        else:
+            behavior_elem.attrib["priority"] = "4" 
+        behavior_elem.attrib["lexeme"] = gesture_mapping(str(behavior["type"]))
+        if behavior["type"]=='Beat':
+            behavior_elem.attrib["type"] = "BEAT"
+        else:
+            behavior_elem.attrib["type"] = "METAPHORIC"
+        behavior_elem.attrib["emotion"] = "neutral"
+        #behavior_elem.attrib["group"] = gesture_categorizer(str(behavior["type"]))     #lets skip this for now, we may add it later.
+        speech_xml += ET.tostring(behavior_elem, encoding="unicode", method="xml")
+        speech_xml += add_facial_expressions(behavior["type"], start_position, n)
     return speech_xml
 
-def add_facial_expressions(lexeme, time):
+def add_facial_expressions(lexeme, time, n=1):
+    # The ids below get the gesture's number (action2_3, blink_3, ...). With fixed ids, several gestures of one type
+    # in a block wrote the same id, every reference used the first one, and their nods started together and added up.
     face_xml = ""
     #####################################
     if lexeme == "Collect":
@@ -103,7 +107,7 @@ def add_facial_expressions(lexeme, time):
     #####################################
     if lexeme == "Container":
         face_elem = ET.Element("head")
-        face_elem.attrib["id"] = "action2"
+        face_elem.attrib["id"] = f"action2_{n}"
         face_elem.attrib["type"] = "shake"
         face_elem.attrib["amount"] = "-0.2"
         face_elem.attrib["repeats"] = "0.5"
@@ -117,14 +121,14 @@ def add_facial_expressions(lexeme, time):
         face_elem.attrib["velocity"] = "1"
         face_elem.attrib["amount"] = "0.15"
         face_elem.attrib["repeats"] = "1"
-        face_elem.attrib["start"] = "action2:start"
-        face_elem.attrib["relax"] = "action2:relax+0.5"
+        face_elem.attrib["start"] = f"action2_{n}:start"
+        face_elem.attrib["relax"] = f"action2_{n}:relax+0.5"
         face_elem.attrib["group"] = "shake_nod"
         face_xml += ET.tostring(face_elem, encoding="unicode", method="xml")
     #####################################
     if lexeme == "Cycle":
         face_elem = ET.Element("face")
-        face_elem.attrib["id"] = "blink"
+        face_elem.attrib["id"] = f"blink_{n}"
         face_elem.attrib["type"] = "facs"
         face_elem.attrib["au"] = "45"
         face_elem.attrib["amount"] = "0.8"
@@ -135,22 +139,22 @@ def add_facial_expressions(lexeme, time):
         face_xml += ET.tostring(face_elem, encoding="unicode", method="xml")
 
         face_elem = ET.Element("head")
-        face_elem.attrib["id"] = "action"
+        face_elem.attrib["id"] = f"action_{n}"
         face_elem.attrib["type"] = "nod"
         face_elem.attrib["velocity"] = "1"
         face_elem.attrib["amount"] = "0.07" ##previusly 0.05
         face_elem.attrib["repeats"] = "1"
-        face_elem.attrib["start"] = "blink:start"
+        face_elem.attrib["start"] = f"blink_{n}:start"
         face_elem.attrib["group"] = "small_nod"
         face_xml += ET.tostring(face_elem, encoding="unicode", method="xml")
 
         face_elem = ET.Element("head")
-        face_elem.attrib["id"] = "overshoot"
+        face_elem.attrib["id"] = f"overshoot_{n}"
         face_elem.attrib["type"] = "nod"
         face_elem.attrib["velocity"] = "1"
         face_elem.attrib["amount"] = "0.01"
         face_elem.attrib["repeats"] = "0.5"
-        face_elem.attrib["start"] = "action:relax"
+        face_elem.attrib["start"] = f"action_{n}:relax"
         face_elem.attrib["group"] = "small_nod"
         face_xml += ET.tostring(face_elem, encoding="unicode", method="xml")
     #####################################
